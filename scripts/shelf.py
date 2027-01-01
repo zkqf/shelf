@@ -159,8 +159,12 @@ def hook():
     # Cloud sessions run on a temporary computer, so a shelf there would be lost.
     if os.environ.get("CLAUDE_CODE_REMOTE") == "true" or event.get("stop_hook_active"):
         return
-    if event["hook_event_name"] == "SessionStart" and time.time() - load().get("looked_for_games", 0) > LOOK_FOR_GAMES_EVERY:
-        add_games()
+    if event["hook_event_name"] == "SessionStart":
+        if time.time() - load().get("looked_for_games", 0) > LOOK_FOR_GAMES_EVERY:
+            add_games()
+        elif (SHELF / "shelf.json").exists():
+            with open_shelf():  # redraws the page, so an update to Shelf shows up right away
+                pass
     project = project_for(event["cwd"])
     if not project:
         return

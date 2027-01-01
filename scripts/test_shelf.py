@@ -26,7 +26,7 @@ class ShelfTests(unittest.TestCase):
     def run_shelf(self, *args, event=None, **extra):
         env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_REMOTE"}
         env.update(HOME=str(self.home), USERPROFILE=str(self.home), APPDATA=str(self.home / "Roaming"),
-                   LOCALAPPDATA=str(self.home / "Local"), **extra)
+                   LOCALAPPDATA=str(self.home / "Local"), SystemDrive=str(self.home / "drive"), **extra)
         done = subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], input=json.dumps(event, ensure_ascii=False) if event else "",
                               env=env, capture_output=True, encoding="utf-8")
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -42,6 +42,14 @@ class ShelfTests(unittest.TestCase):
         self.assertEqual(self.hook("SessionStart"), "")
         self.assertEqual(self.cards()[str(self.game)]["title"], "My game")
         self.assertIn("My game", (self.home / "Shelf/shelf.html").read_text(encoding="utf-8"))
+
+    def test_starting_a_session_redraws_an_old_page(self):
+        self.hook("SessionStart")
+        page = self.home / "Shelf/shelf.html"
+        new = page.read_text(encoding="utf-8")
+        page.write_text("old version", encoding="utf-8")
+        self.hook("SessionStart", self.home)
+        self.assertEqual(page.read_text(encoding="utf-8"), new)
 
     def test_asks_once_then_stays_quiet(self):
         self.assertIn("older projects", self.hook("Stop"))
@@ -101,6 +109,15 @@ class ShelfTests(unittest.TestCase):
         self.assertEqual({c["type"] for c in cards.values()}, {"game"})
         self.assertIn("Go sideways.", [c["about"] for c in cards.values()])
         self.assertIn("Obby Tower", (self.home / "Shelf/shelf.html").read_text(encoding="utf-8"))
+
+    def test_backups_are_skipped_and_the_pick_never_changes(self):
+        self.put("Documents/Unreal Projects/Drift/Drift.uproject", "{}")
+        self.put("drive/UnrealProjects/Drift_Backup/Drift.uproject", "{}")
+        for name in ("Kart_Backup", "Kart_Backup_2", "Kart_Backup_3"):
+            os.utime(self.put(f"drive/UnrealProjects/{name}/Kart.uproject", "{}"), (1, 1))
+        for _ in range(6):
+            self.run_shelf("games")
+        self.assertEqual(sorted(c["title"] for c in self.cards().values()), ["Drift", "Kart Backup 3"])
 
     def test_network_folders_are_never_touched(self):
         self.assertFalse(is_local("//server/share/Game"))

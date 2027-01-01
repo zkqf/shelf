@@ -10,7 +10,7 @@ SETTINGS = [Path(p) for p in (os.environ.get("LOCALAPPDATA"), os.environ.get("AP
                               HOME / "Library/Application Support", HOME / ".config", HOME / ".local/share") if p]
 DOCUMENTS = [HOME / "Documents", HOME / "OneDrive/Documents"]
 DESKTOPS = [HOME / "Desktop", HOME / "OneDrive/Desktop"]
-DRIVE = Path(HOME.anchor)
+DRIVE = Path(os.environ.get("SystemDrive", "") + "/")
 
 
 def read(path):
@@ -34,10 +34,14 @@ def matching(folder, *patterns):
         return []
 
 
+def is_backup(project):
+    return "backup" in project.parent.name.lower()
+
+
 def main_copy(projects):
     """Of several copies of one game, pick the original, then anything not called a backup, then the newest."""
-    return max(projects, key=lambda p: (p.parent.name.lower() == p.stem.lower(), "backup" not in p.parent.name.lower(),
-                                        p.stat().st_mtime))
+    return max(projects, key=lambda p: (p.parent.name.lower() == p.stem.lower(), not is_backup(p),
+                                        p.stat().st_mtime, str(p)))
 
 
 def unreal():
@@ -58,8 +62,11 @@ def unreal():
     copies = {}
     for file in {f.resolve() for f in files if is_local(f) and f.is_file()}:
         copies.setdefault((file.parent.parent, file.stem.lower()), []).append(file)
+    originals = {file.stem.lower() for group in copies.values() for file in group if not is_backup(file)}
     for group in copies.values():
         file = main_copy(group)
+        if is_backup(file) and file.stem.lower() in originals:
+            continue  # the real one is in another folder
         try:
             about = json.loads(read(file)).get("Description")
         except (ValueError, AttributeError):
