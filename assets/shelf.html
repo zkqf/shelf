@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!-- made by Shelf -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>my shelf</title>
+<style>
+:root { --red:#c4000b; --white:#f6f4f0; --gray:#a8a59e; --side:clamp(16px,2.7vw,40px); color-scheme:dark; }
+* { box-sizing:border-box; margin:0; }
+body { background:#000; color:var(--white); font:18px/1.4 Arial, Helvetica, sans-serif; min-height:100vh; }
+button, input { font:inherit; color:inherit; background:none; border:0; border-radius:0; }
+
+header { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:22px var(--side) 30px; }
+h1 { font-size:18px; font-weight:400; }
+input { width:210px; height:36px; padding:0; text-align:right; appearance:none; } input::placeholder { color:var(--white); opacity:1; }
+input:focus { outline:0; border-bottom:2px solid var(--red); text-align:left; }
+
+ul { list-style:none; padding:0; border-bottom:1px solid #333; }
+li { border-top:1px solid #333; overflow:clip; }
+li > button { width:100%; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,330px) 130px; gap:24px; align-items:center; padding:13px var(--side) 17px; text-align:left; cursor:pointer; }
+.name { font-size:calc(clamp(40px,6vw,80px) * var(--fit)); font-weight:700; letter-spacing:-.045em; line-height:1; text-transform:lowercase; overflow-wrap:anywhere; filter:url(#rough); padding-right:.1em; }
+.ago { text-align:right; }
+li:first-child .name { color:#ff2330; }
+.sleeping, .finished { color:var(--gray); }
+.finished .name { text-decoration:line-through; text-decoration-color:var(--red); text-decoration-thickness:.07em; }
+li > button:is(:hover,:focus-visible,[aria-expanded=true]) { background:var(--red); color:#fff; outline:0; }
+li > button:is(:hover,:focus-visible,[aria-expanded=true]) .name { color:#000; text-decoration-color:#000; }
+li > button:focus-visible { box-shadow:inset 0 0 0 3px #fff; }
+
+.more { overflow:hidden; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,484px); gap:24px; padding:32px var(--side) 44px; color:var(--white); }
+.more[hidden] { display:none; }
+.more p { font-size:25px; line-height:1.3; max-width:15em; text-wrap:balance; }
+dl { display:grid; gap:14px; align-content:start; } dt { color:#b5b2ab; } dd { margin:0; overflow-wrap:anywhere; }
+#empty { padding:0 var(--side); font-size:22px; }
+
+@media (max-width:760px) {
+  li > button { grid-template-columns:minmax(0,1fr) auto; gap:4px 14px; } .name { grid-column:1/-1; } 
+  .more { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="rough" x="-2%" width="104%"><feTurbulence type="fractalNoise" baseFrequency=".05 .4" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="2" xChannelSelector="R" yChannelSelector="G"/></filter>
+</svg>
+<header><h1>my shelf</h1><input id="search" type="search" placeholder="find a project" aria-label="Find a project by name, type or status"></header>
+<main><ul id="list"></ul><p id="empty" role="status"></p></main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const projects = JSON.parse(document.getElementById('data').textContent);
+const STATUSES = {active:'', almost:'almost done', sleeping:'asleep', finished:'finished'};
+const ORDER = Object.keys(STATUSES);
+for (const p of projects)
+  if (p.status === 'active' && Date.now() / 1000 - p.touched > 30 * 86400) p.status = 'sleeping';
+projects.sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status) || b.touched - a.touched);
+const $ = id => document.getElementById(id);
+const make = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text || ''; if (cls) e.className = cls; return e; };
+
+function ago(seconds) {
+  const days = Math.max(0, Math.floor((Date.now() / 1000 - seconds) / 86400));
+  const words = new Intl.RelativeTimeFormat('en', {numeric:'auto'});
+  if (days < 30) return words.format(-days, 'day');
+  return days < 365 ? words.format(-Math.floor(days / 30), 'month') : words.format(-Math.floor(days / 365), 'year');
+}
+
+// The name jolts, the panel drops open, then each line slides up into place.
+function slam(button, more) {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  button.firstChild.animate([
+    {transform:'translateX(46px) skewX(-24deg)'}, {transform:'translateX(-16px) skewX(12deg)'},
+    {transform:'translateX(7px) skewX(-5deg)'}, {transform:'none'}], {duration:300, easing:'cubic-bezier(.2,.8,.3,1)'});
+  more.animate([{height:0, paddingBlock:0}, {height:more.offsetHeight + 'px'}], {duration:260, easing:'cubic-bezier(.1,.9,.2,1)'});
+  more.querySelectorAll('p, dl > div').forEach((line, i) => line.animate(
+    [{transform:'translateY(60px)', opacity:0}, {transform:'none', opacity:1}],
+    {duration:340, delay:70 + i * 60, easing:'cubic-bezier(.1,.9,.2,1)', fill:'backwards'}));
+}
+
+function row(p, i) {
+  const item = make('li', '', p.status), button = make('button'), more = make('div', '', 'more'), facts = make('dl');
+  const name = make('span', p.title, 'name'), when = make('span', ago(p.touched), 'ago');
+  name.style.setProperty('--fit', Math.max(.45, Math.min(1, 15 / p.title.length)));
+  if (STATUSES[p.status]) when.append(make('br'), STATUSES[p.status]);
+  button.append(name, make('span', p.next), when);
+  more.id = 'more' + i;
+  more.hidden = true;
+  button.setAttribute('aria-expanded', false);
+  button.setAttribute('aria-controls', more.id);
+  button.onclick = () => {
+    const open = more.hidden;
+    for (const other of document.querySelectorAll('.more:not([hidden])')) { other.hidden = true; other.previousSibling.setAttribute('aria-expanded', false); }
+    if (open && !more.firstChild) {
+      for (const [name, value] of [['next', p.next], ['where it is', p.path]])
+        if (value) { const fact = make('div'); fact.append(make('dt', name), make('dd', value)); facts.append(fact); }
+      more.append(make('p', p.about || 'No description yet.'), facts);
+    }
+    more.hidden = !open;
+    button.setAttribute('aria-expanded', open);
+    if (open) slam(button, more);
+  };
+  item.append(button, more);
+  return item;
+}
+
+function draw() {
+  const words = $('search').value.trim().toLowerCase();
+  const shown = projects.filter(p => [p.title, p.about, p.next, p.path, p.type, p.status, STATUSES[p.status]].join(' ').toLowerCase().includes(words));
+  $('list').replaceChildren(...shown.map(row));
+  $('list').hidden = !shown.length;
+  $('empty').textContent = shown.length ? '' : projects.length ? 'nothing called that.' : 'nothing here yet. work on a project with Claude Code and it will show up.';
+}
+
+document.onvisibilitychange = () => {
+  if (!document.hidden && !$('search').value && !document.querySelector('.more:not([hidden])')) location.reload();
+};
+$('search').oninput = draw;
+draw();
+</script>
+</body>
+</html>

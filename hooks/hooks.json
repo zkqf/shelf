@@ -1,0 +1,13 @@
+{
+  "description": "Adds the current project to the shelf and asks Claude to keep its card up to date",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "async": true, "timeout": 60,
+        "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/shelf.py\" hook || python \"${CLAUDE_PLUGIN_ROOT}/scripts/shelf.py\" hook" }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "timeout": 20,
+        "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/shelf.py\" hook || python \"${CLAUDE_PLUGIN_ROOT}/scripts/shelf.py\" hook" }] }
+    ]
+  }
+}

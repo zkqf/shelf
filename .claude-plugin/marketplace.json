@@ -1,0 +1,14 @@
+{
+  "name": "shelf",
+  "description": "every project you make, on one shelf.",
+  "owner": {
+    "name": "Shelf"
+  },
+  "plugins": [
+    {
+      "name": "shelf",
+      "source": "./",
+      "description": "every project you make, on one shelf. it finds them by itself, games too."
+    }
+  ]
+}
