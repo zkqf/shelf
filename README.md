@@ -21,6 +21,8 @@ it's all in `Shelf/shelf.html` in your home folder.
 
 wanna change something? tell claude. "snake is finished." "take this off my shelf."
 
+something broken? tell me in [issues](https://github.com/zkqf/shelf/issues).
+
 ---
 
 free to use.
